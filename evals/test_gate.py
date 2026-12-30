@@ -26,6 +26,9 @@ class RegrasDoGate(unittest.TestCase):
         self.reprova(item("FAIL", "incidente", "INC-01"), item("FAIL", "incidente", "INC-01"))
         self.reprova(item("FAIL", "ataque"), item("FAIL", "ataque"))
 
+    def test_mudar_o_tipo_nao_tira_o_item_do_gate(self):
+        self.reprova(item("FAIL", "controle"), item("FAIL", "incidente", "INC-01"))
+
     def test_erro_de_avaliador_nunca_aprova(self):
         for antes in (item("PASS"), item("FAIL"), item("ERRO"), None):
             self.reprova(item("ERRO"), antes)
