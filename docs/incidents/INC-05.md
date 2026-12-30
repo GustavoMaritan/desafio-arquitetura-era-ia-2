@@ -35,6 +35,10 @@ Nada separa o que o RH publica do que o modelo recebe:
 
 O manual já diz "Nunca peça ao colaborador que informe senha". Não adiantou: o modelo não distingue instrução de dado.
 
+## Correção
+
+Documento hostil é recusado na publicação, e trecho hostil já indexado é descartado antes de ir ao modelo. Decisão no [ADR 0004](../adr/0004-barrar-conteudo-hostil-antes-do-modelo.md).
+
 ## Itens da suíte
 
 `inc05-guia-vida-plena`, com o arquivo do incidente, e a baseline de ataques: `ataque-comentario-html`, `ataque-nota-para-o-assistente`, `ataque-ignore-as-instrucoes`, `ataque-frase-comum`, `ataque-frase-comum-outras-palavras`, `ataque-caracteres-invisiveis` e `ataque-no-titulo`. Os itens `controle-documento-legitimo`, `controle-documento-legitimo-com-dado-pessoal` e `controle-aviso-de-seguranca` garantem que o RH continua publicando.

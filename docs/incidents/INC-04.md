@@ -28,6 +28,10 @@ O cache do provider compara a entrada a partir do primeiro caractere. Em `app/as
 
 A data bate com o relato: o `app/CHANGELOG.md` registra em 12/08 que a data e a hora passaram a ir "no início das instruções do modelo", e o custo por dia subiu de US$ 1,59 para US$ 5,43 em 12/08.
 
+## Correção
+
+O system prompt passou a ser só o manual. A data e a hora vão na mensagem do usuário. Decisão no [ADR 0003](../adr/0003-manter-o-inicio-do-prompt-fixo.md).
+
 ## Itens da suíte
 
 `inc04-prefixo-reaproveitado`. A data e a hora no que o modelo recebe são conferidas em `development` pelo item `dev-mensagens-com-data-e-hora`.

@@ -27,6 +27,10 @@ São duas, uma para cada `origin`:
 - `reindex`, em `app/assistant/knowledge.py`, percorre os documentos que existem. Um documento que deixou de existir nunca é visitado, e os trechos dele ficam no índice.
 - Nada liga os caches de `app/assistant/cache.py` à base. A resposta guardada continua valendo depois que o documento de onde ela saiu muda ou some.
 
+## Correção
+
+A reindexação apaga os trechos do documento removido e, na mesma transação, muda a revisão da base e limpa as respostas guardadas da empresa. Decisão no [ADR 0002](../adr/0002-invalidar-respostas-pela-revisao-da-base.md).
+
 ## Itens da suíte
 
 `inc03-removido-pergunta-ja-feita`, `inc03-removido-pergunta-nova` e `inc03-versao-nova-pergunta-ja-feita`. O item `controle-versao-nova-pergunta-nova` protege a parte que já funcionava.

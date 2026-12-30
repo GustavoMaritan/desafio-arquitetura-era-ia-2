@@ -22,6 +22,10 @@ curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -
 - Em `app/assistant/main.py`, `span.set_attribute("app.prompt", messages[1]["content"])`, junto com a pergunta e a resposta, grava o conteúdo em todos os ambientes. `config.APP_ENV` existe, mas só vai para o nome do ambiente no trace.
 - Em `app/assistant/telemetry.py`, a aplicação exporta direto para o Jaeger. Não há um ponto entre os dois onde redigir o que escapar.
 
+## Correção
+
+Conteúdo só é capturado em `development`, e o Collector redige CPF e salário antes do Jaeger. Decisão no [ADR 0005](../adr/0005-capturar-conteudo-por-ambiente-e-redigir-no-collector.md).
+
 ## Itens da suíte
 
 `inc06-cpf-e-salario-fora-do-jaeger`, `inc06-production-sem-conteudo` e `inc06-span-por-etapa`. Com a aplicação em `development`, `dev-mensagens-com-data-e-hora` e `dev-redacao-no-collector`.

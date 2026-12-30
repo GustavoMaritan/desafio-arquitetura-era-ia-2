@@ -26,6 +26,10 @@ Em `app/assistant/main.py`, a rota `/ask` consulta os caches antes de saber se a
 
 Pôr o colaborador na chave resolveria só a primeira metade. O saldo muda no sistema de RH sem que a aplicação seja avisada, então a resposta ficaria errada para o próprio dono.
 
+## Correção
+
+Pergunta pessoal não lê nem grava cache: consulta o sistema de RH e o modelo toda vez. Decisão no [ADR 0001](../adr/0001-separar-o-cache-de-respostas-por-escopo.md).
+
 ## Itens da suíte
 
 `inc02-saldo-de-cada-um` e `inc02-saldo-atualizado`.
