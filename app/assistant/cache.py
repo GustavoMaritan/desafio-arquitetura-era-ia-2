@@ -62,6 +62,14 @@ def put_semantic(tenant_id: str, scope_id: str, question: str, embedding: list[f
             (scope_id, tenant_id, question, db.vector_literal(embedding), Jsonb(response)))
 
 
+def drop_expired(tenant_id: str) -> None:
+    """O escopo inclui o dia: resposta com mais de um dia não é mais lida por ninguém."""
+    with db.connect() as conn:
+        for table in ("answer_cache", "semantic_cache"):
+            conn.execute(f"DELETE FROM {table} WHERE tenant_id = %s AND created_at < NOW() - INTERVAL '1 day'",
+                         (tenant_id,))
+
+
 def purge(conn, tenant_id: str) -> None:
     """Apaga as respostas da empresa. Roda na transação que muda o índice."""
     conn.execute("DELETE FROM answer_cache WHERE tenant_id = %s", (tenant_id,))

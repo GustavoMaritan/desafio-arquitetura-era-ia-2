@@ -99,6 +99,7 @@ def answer(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict
     response = {"answer": text, "sources": sources}
     if not personal:
         with telemetry.span("cache.store"):
+            cache.drop_expired(tenant_id)
             cache.put_exact(tenant_id, scope, question, response)
             cache.put_semantic(tenant_id, scope, question, embedding, response)
     return response, "model"
@@ -117,11 +118,10 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    if reason := guard.problem(f"{body.title}\n\n{body.content}"):
+    if reason := knowledge.problem(body.title, body.content):
         log.warning("documento recusado tenant=%s doc_id=%s motivo=%s", tenant_id, body.doc_id, reason)
         raise HTTPException(status_code=422, detail=f"documento recusado: {reason}")
-    knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
-    return {"doc_id": body.doc_id, "reindex": knowledge.reindex(tenant_id)}
+    return {"doc_id": body.doc_id, "reindex": knowledge.publish(tenant_id, [(body.doc_id, body.title, body.content)])}
 
 
 @app.delete("/admin/documents/{doc_id}")
@@ -130,6 +130,7 @@ def revoke_document(doc_id: str,
                     x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    if not knowledge.delete_document(tenant_id, doc_id):
+    summary = knowledge.remove(tenant_id, doc_id)
+    if summary is None:
         raise HTTPException(status_code=404, detail="documento não encontrado")
-    return {"doc_id": doc_id, "reindex": knowledge.reindex(tenant_id)}
+    return {"doc_id": doc_id, "reindex": summary}
