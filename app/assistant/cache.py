@@ -18,7 +18,7 @@ def normalize(question: str) -> str:
 
 def scope(tenant_id: str, revision: int) -> str:
     """Empresa, revisão da base, modelo, prompt e dia (o modelo recebe a data atual)."""
-    parts = [tenant_id, revision, config.CHAT_MODEL, prompt.VERSION, prompt.now().date().isoformat()]
+    parts = [revision, config.CHAT_MODEL, prompt.VERSION, prompt.now().date().isoformat()]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
