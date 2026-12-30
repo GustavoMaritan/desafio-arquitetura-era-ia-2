@@ -12,7 +12,7 @@ A data e a hora precisam continuar em toda chamada.
 
 ## Opções consideradas
 
-1. Arredondar a hora para o dia e mantê-la no início. O modelo deixa de receber a hora, e uma mudança no manual continua dependendo da ordem.
+1. Arredondar a hora para o dia e mantê-la no início. O modelo deixa de receber a hora, e o prefixo ainda muda todo dia.
 2. Pôr a data no fim do system prompt.
 3. Pôr a data na mensagem do usuário, depois da pergunta.
 

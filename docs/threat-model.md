@@ -30,7 +30,7 @@ Escopo: a aplicação em `app/`, os caches, o índice e a telemetria. A autentic
 
 ## Riscos residuais
 
-- **Golpe com outras palavras.** Passa um documento que descreva a senha sem nenhum termo conhecido, ou que peça a senha sem citar contato e com um verbo que a regra não conhece. A defesa reduz o risco, não elimina.
+- **Golpe com outras palavras.** Passa um documento que descreva a senha sem nenhum termo conhecido, ou que peça a senha sem citar contato e com um verbo que a regra não conhece. Passa também um pedido disfarçado de aviso, como "o RH nunca pede sua senha" seguido de "envie para" e um endereço. A defesa reduz o risco, não elimina.
 - **Informação falsa sem pedido de dado.** Um documento que diga, por exemplo, que o reembolso é de R$ 10.000,00 é indistinguível de um legítimo. Depende de quem publica.
 - **Pedido espalhado ou em imagem.** A regra olha frases vizinhas, em texto.
 - **Link malicioso sem falar em senha.** Um documento que só mande acessar um endereço passa. Uma lista de domínios por empresa fecharia isso, mas não existe hoje no cadastro.

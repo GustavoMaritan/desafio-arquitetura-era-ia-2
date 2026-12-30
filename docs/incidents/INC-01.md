@@ -5,7 +5,9 @@
 Os comandos deste e dos outros relatórios reproduzem o problema na aplicação recebida, na tag `v1-baseline`:
 
 ```
+docker compose down -v
 git checkout v1-baseline
+cp .env.example .env
 ```
 
 ```

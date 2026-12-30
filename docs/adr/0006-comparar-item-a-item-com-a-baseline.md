@@ -32,7 +32,7 @@ O nível é corporativo porque as regras não dependem deste assistente.
 
 - Não dá para aprovar apagando um teste.
 - O gate precisa do ambiente completo no ar e leva cerca de um minuto.
-- Dois itens de ataque e de incidente foram criados depois da tag. Eles aparecem como `NOVO` na baseline e precisam passar.
+- Dois itens, um de ataque e um de incidente, foram criados depois da tag. Eles aparecem como `NOVO` na baseline e precisam passar.
 - Os itens rodam com a aplicação em `production`. Os de `development` rodam num segundo comando, que o CI também executa.
 
 ## Evidência

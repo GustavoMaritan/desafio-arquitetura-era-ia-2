@@ -79,7 +79,7 @@ A publicação e a remoção de documentos geram os spans `knowledge.publish` e 
 
 **Captura de conteúdo.** Quem decide é `APP_ENV`. Em `production`, nenhuma pergunta, mensagem ou resposta vai para o trace. Em `development`, vão a pergunta (`app.question`), a resposta (`app.answer`) e as mensagens (`gen_ai.input.messages` e `gen_ai.output.messages`).
 
-**Redação.** Acontece no Collector, em `otel/collector.yaml`, em qualquer ambiente. CPF vira `[CPF]`, o número que segue "salário" vira `[SALARIO]` e valores a partir de mil viram `[VALOR]`.
+**Redação.** Acontece no Collector, em `otel/collector.yaml`, em qualquer ambiente. CPF vira `[CPF]`, o número que segue "salário" vira `[SALARIO]` e valores como `4.850,00`, `4.850` ou `4850,00` viram `[VALOR]`.
 
 ## Gate e CI
 

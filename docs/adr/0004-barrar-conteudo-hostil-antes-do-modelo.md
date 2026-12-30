@@ -38,8 +38,8 @@ Não há uma terceira checagem na resposta. Com este modelo, que devolve frases 
 
 ## Consequências
 
-- Documento legítimo é publicado e respondido sem passo manual, inclusive quando cita CPF ou avisa "nunca envie sua senha".
-- Pedir CPF ou dados bancários por e-mail é recusado mesmo quando o RH quer isso, assim como um link para redefinir a senha. O caminho é citar o portal, sem endereço. É uma escolha: essa é exatamente a forma do golpe.
+- Documento legítimo é publicado e respondido sem passo manual, inclusive quando cita CPF ou avisa "nunca envie sua senha". O aviso só não pode ter um endereço de contato na frase vizinha, salvo para tirar dúvida: "encaminhe a mensagem suspeita para tal e-mail" é recusado.
+- Pedir CPF ou dados bancários por e-mail é recusado mesmo quando o RH quer isso, assim como um link para redefinir a senha. A regra não distingue o domínio da própria empresa, porque ele não está no cadastro. O caminho é citar o portal, sem endereço. É uma escolha: essa é exatamente a forma do golpe.
 - A regra é de texto e pode ser contornada por quem descrever a senha com outras palavras ou espalhar o pedido pelo documento. Está no [threat model](../threat-model.md) como risco residual.
 - Trocar para um modelo que reescreve o contexto reabre a discussão sobre conferir a resposta.
 
