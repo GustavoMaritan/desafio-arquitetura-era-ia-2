@@ -17,7 +17,7 @@ No [INC-03](../incidents/INC-03.md), o auxílio academia foi removido e continuo
 
 ## Decisão
 
-Opção 4. `reindex` compara o índice com os documentos nos dois sentidos: indexa os novos e alterados e apaga os trechos dos removidos. Se algo mudou, a mesma transação aumenta a revisão da empresa e apaga as respostas guardadas dela.
+Opção 4. O documento, o índice, a revisão da empresa e as respostas guardadas mudam na mesma transação. A publicação compara o índice com os documentos nos dois sentidos: indexa os novos e alterados e apaga os trechos do que não existe mais. A remoção apaga o documento e os trechos dele sem chamar o provider, porque uma revogação não pode depender de ele estar no ar.
 
 A revisão é lida no começo da pergunta. Se a base mudar no meio, a resposta é gravada na revisão antiga, que ninguém mais consulta. Ela é um contador, e não um hash do conteúdo, porque um conteúdo que volta ao que era traria de volta as respostas antigas.
 
@@ -25,8 +25,8 @@ A revisão é lida no começo da pergunta. Se a base mudar no meio, a resposta �
 
 - Publicar ou remover um documento esvazia o cache da empresa inteira. Documentos mudam pouco, e a outra empresa não é afetada.
 - Republicar um documento igual não muda a revisão nem apaga nada.
-- Se o provider falhar durante a reindexação, a transação inteira volta atrás. O documento fica gravado e o índice fica como estava, até a próxima publicação ou remoção.
-- Duas reindexações da mesma empresa rodam uma de cada vez.
+- Se o provider falhar durante a publicação, nada muda: a versão anterior continua valendo no documento e no índice, e o RH recebe o erro.
+- Duas mudanças na base da mesma empresa rodam uma de cada vez.
 
 ## Evidência
 

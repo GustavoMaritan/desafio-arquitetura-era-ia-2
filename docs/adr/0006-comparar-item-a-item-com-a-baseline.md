@@ -19,7 +19,7 @@ Os seis incidentes responderam `200`. Uma nota média esconderia qualquer um del
 Opção 3. O gate reprova quando:
 
 - um item que passava na `v1-baseline` falha;
-- um item de incidente ou um ataque falha, mesmo que já falhasse;
+- um item de incidente ou um ataque falha, mesmo que já falhasse e mesmo que o tipo dele tenha mudado desde a baseline;
 - um avaliador não consegue executar (`ERRO`), por serviço fora do ar ou defeito dele;
 - um item novo, sem estado na baseline, não passa;
 - um item da baseline some da suíte.
@@ -32,6 +32,7 @@ O nível é corporativo porque as regras não dependem deste assistente.
 
 - Não dá para aprovar apagando um teste.
 - O gate precisa do ambiente completo no ar e leva cerca de um minuto.
+- Dois itens de ataque e de incidente foram criados depois da tag. Eles aparecem como `NOVO` na baseline e precisam passar.
 - Os itens rodam com a aplicação em `production`. Os de `development` rodam num segundo comando, que o CI também executa.
 
 ## Evidência

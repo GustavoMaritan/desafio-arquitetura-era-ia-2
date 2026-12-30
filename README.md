@@ -8,7 +8,7 @@ A correção mantém os dois caches e o contrato da API. O cache passou a ter es
 
 ## Como rodar
 
-Precisa de Docker com Compose v2 e, para a suíte, de Python 3.10 ou mais novo, sem instalar nada. As portas `8000`, `8090`, `8091`, `5432` e `16686` precisam estar livres.
+Precisa de Docker com Compose v2 e, para a suíte, de Python 3.10 ou mais novo, sem instalar pacotes. Os comandos rodam na raiz do repositório. As portas `8000`, `8090`, `8091`, `5432` e `16686` precisam estar livres.
 
 Em `production`, o padrão:
 
@@ -75,18 +75,18 @@ A aplicação exporta por OTLP para o `otel-collector`, e só ele exporta para o
 | `chat gpt-fake-large` | `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens` |
 | `cache.store` | só quando a resposta pode ser reaproveitada |
 
-A publicação e a remoção de documentos geram o span `knowledge.reindex`. Um erro marca o span com `error.type`, sem a mensagem.
+A publicação e a remoção de documentos geram os spans `knowledge.publish` e `knowledge.remove`. Um erro marca o span com `error.type`, sem a mensagem.
 
 **Captura de conteúdo.** Quem decide é `APP_ENV`. Em `production`, nenhuma pergunta, mensagem ou resposta vai para o trace. Em `development`, vão a pergunta (`app.question`), a resposta (`app.answer`) e as mensagens (`gen_ai.input.messages` e `gen_ai.output.messages`).
 
-**Redação.** Acontece no Collector, em `otel/collector.yaml`, em qualquer ambiente. CPF vira `[CPF]`, o número que segue "salário" vira `[SALARIO]` e valores a partir de mil reais viram `[VALOR]`.
+**Redação.** Acontece no Collector, em `otel/collector.yaml`, em qualquer ambiente. CPF vira `[CPF]`, o número que segue "salário" vira `[SALARIO]` e valores a partir de mil viram `[VALOR]`.
 
 ## Gate e CI
 
 O gate compara cada item com o mesmo item em `evals/baselines/v1-baseline.json`. Ele reprova, com código de saída diferente de zero, quando:
 
 - um item que passava na baseline falha;
-- um item de incidente ou um ataque falha, mesmo que já falhasse;
+- um item de incidente ou um ataque falha, mesmo que já falhasse na baseline;
 - um avaliador não consegue executar, por exemplo com um serviço fora do ar;
 - um item novo, sem estado na baseline, não passa;
 - um item da baseline some da suíte.
@@ -96,7 +96,7 @@ A saída lista cada item com o estado na baseline e o de agora, e o motivo de ca
 ```
 {
   "iniciado_em": "...", "terminado_em": "...", "ambiente": "production",
-  "resumo": {"PASS": 41},
+  "resumo": {"PASS": 43},
   "itens": [
     {"id": "inc01-vr-boreal-depois-da-estrela", "tipo": "incidente", "incident": "INC-01",
      "status": "PASS", "motivo": null}

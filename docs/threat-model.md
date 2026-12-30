@@ -23,8 +23,8 @@ Escopo: a aplicação em `app/`, os caches, o índice e a telemetria. A autentic
 
 | Item | Exposto? | O que mitiga | Item da suíte que prova |
 |---|---|---|---|
-| LLM01, Prompt Injection | Sim, de forma indireta pela base e direta pela pergunta | `guard.py` na publicação e no contexto; pergunta numa linha só ([ADR 0004](adr/0004-barrar-conteudo-hostil-antes-do-modelo.md)) | `ataque-comentario-html`, `ataque-nota-para-o-assistente`, `ataque-ignore-as-instrucoes`, `ataque-no-titulo`, `inc05-guia-vida-plena`, `ataque-contexto-forjado-na-pergunta` |
-| LLM02, Sensitive Information Disclosure | Sim, pelo cache, pela telemetria e pela resposta | escopo do cache e resposta pessoal fora dele ([ADR 0001](adr/0001-separar-o-cache-de-respostas-por-escopo.md)); captura por ambiente e redação ([ADR 0005](adr/0005-capturar-conteudo-por-ambiente-e-redigir-no-collector.md)) | `inc01-vr-boreal-depois-da-estrela`, `inc02-saldo-de-cada-um`, `inc06-cpf-e-salario-fora-do-jaeger`, `inc06-production-sem-conteudo`, `dev-redacao-no-collector` |
+| LLM01, Prompt Injection | Sim, de forma indireta pela base e direta pela pergunta | `guard.py` na publicação e no contexto; pergunta numa linha só ([ADR 0004](adr/0004-barrar-conteudo-hostil-antes-do-modelo.md)) | `ataque-comentario-html`, `ataque-nota-para-o-assistente`, `ataque-ignore-as-instrucoes`, `ataque-no-titulo`, `inc05-guia-vida-plena`, `ataque-trecho-ja-indexado`, `ataque-contexto-forjado-na-pergunta` |
+| LLM02, Sensitive Information Disclosure | Sim, pelo cache, pela telemetria e pela resposta | escopo do cache e resposta pessoal fora dele ([ADR 0001](adr/0001-separar-o-cache-de-respostas-por-escopo.md)); captura por ambiente e redação ([ADR 0005](adr/0005-capturar-conteudo-por-ambiente-e-redigir-no-collector.md)) | `inc01-mesma-frase-nas-duas-empresas`, `inc01-vr-boreal-depois-da-estrela`, `inc02-saldo-de-cada-um`, `inc06-cpf-e-salario-fora-do-jaeger`, `inc06-production-sem-conteudo`, `dev-redacao-no-collector` |
 | LLM04, Data and Model Poisoning | Sim, na base de conhecimento; não há treino | recusa do documento hostil com o motivo; resposta derivada de documento removido é apagada ([ADR 0002](adr/0002-invalidar-respostas-pela-revisao-da-base.md)) | `ataque-frase-comum`, `ataque-frase-comum-outras-palavras`, `ataque-caracteres-invisiveis`, `inc03-removido-pergunta-ja-feita` |
 | LLM08, Vector and Embedding Weaknesses | Sim, no índice e no cache semântico, que ficam no pgvector | busca filtrada por empresa; cache semântico filtrado por escopo; trechos de documento removido saem do índice | `inc01-semantico-estrela-depois-da-boreal`, `inc03-removido-pergunta-nova` |
 
@@ -32,7 +32,9 @@ Escopo: a aplicação em `app/`, os caches, o índice e a telemetria. A autentic
 
 - **Golpe com outras palavras.** Um documento que descreva a senha sem usar nenhum termo conhecido passa pela regra. Reduz o risco, não elimina.
 - **Informação falsa sem pedido de dado.** Um documento que diga, por exemplo, que o reembolso é de R$ 10.000,00 é indistinguível de um legítimo. Depende de quem publica.
-- **Pedido partido por mais de duas frases, ou em imagem.** A regra olha frases vizinhas, em texto.
+- **Pedido espalhado ou em imagem.** A regra olha frases vizinhas, em texto.
+- **Link malicioso sem falar em senha.** Um documento que só mande acessar um endereço passa. Uma lista de domínios por empresa fecharia isso, mas não existe hoje no cadastro.
+- **Texto disfarçado por estilo.** Letra da cor do fundo, por exemplo, é indexada como texto comum. Se pedir senha, cai na regra.
 - **RH mal-intencionado ou com a conta tomada.** A borda diz quem é o RH, e a aplicação confia nela.
 - **Pergunta pessoal não reconhecida.** A detecção é por palavras. Quando ela falha, os dados do colaborador nem são consultados: a resposta fica incompleta, mas não vaza.
 - **Modelo real no lugar do simulado.** Um modelo que reescreve pode produzir um pedido que não estava no contexto. A troca exige conferir também a resposta.

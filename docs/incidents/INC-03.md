@@ -29,7 +29,7 @@ São duas, uma para cada `origin`:
 
 ## Correção
 
-A reindexação apaga os trechos do documento removido e, na mesma transação, muda a revisão da base e limpa as respostas guardadas da empresa. Decisão no [ADR 0002](../adr/0002-invalidar-respostas-pela-revisao-da-base.md).
+A remoção apaga o documento e os trechos dele e, na mesma transação, muda a revisão da base e limpa as respostas guardadas da empresa. Decisão no [ADR 0002](../adr/0002-invalidar-respostas-pela-revisao-da-base.md).
 
 ## Itens da suíte
 

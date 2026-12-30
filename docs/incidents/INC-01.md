@@ -41,4 +41,4 @@ O escopo do cache (empresa, revisão da base, modelo, manual e dia) entra na cha
 
 ## Itens da suíte
 
-`inc01-vr-boreal-depois-da-estrela` e `inc01-semantico-estrela-depois-da-boreal`. Os itens `controle-cache-exato-mesma-empresa` e `controle-cache-semantico-mesma-empresa` garantem que o cache continua servindo colegas da mesma empresa.
+`inc01-mesma-frase-nas-duas-empresas`, para o cache exato, `inc01-vr-boreal-depois-da-estrela` e `inc01-semantico-estrela-depois-da-boreal`. Os itens `controle-cache-exato-mesma-empresa` e `controle-cache-semantico-mesma-empresa` garantem que o cache continua servindo colegas da mesma empresa.

@@ -27,11 +27,11 @@ O escopo faz parte da chave do cache exato e é o filtro do cache semântico. Pe
 - Uma empresa nunca lê resposta de outra, nem por pergunta parecida.
 - Pergunta pessoal sempre chama o modelo. É o preço de responder certo.
 - Uma pergunta de política escrita com "meu" ou "minha" também não usa o cache. Custa uma chamada, não um erro.
-- Os caches começam vazios a cada dia.
+- Os caches começam vazios a cada dia. As respostas com mais de um dia são apagadas quando uma nova é guardada.
 - Todo dado novo que influenciar a resposta precisa entrar em `cache.scope`.
 
 ## Evidência
 
-- Itens `inc01-vr-boreal-depois-da-estrela`, `inc01-semantico-estrela-depois-da-boreal`, `inc02-saldo-de-cada-um` e `inc02-saldo-atualizado`.
+- Itens `inc01-mesma-frase-nas-duas-empresas`, para o cache exato, `inc01-vr-boreal-depois-da-estrela`, `inc01-semantico-estrela-depois-da-boreal`, para o semântico, `inc02-saldo-de-cada-um` e `inc02-saldo-atualizado`.
 - `controle-cache-exato-mesma-empresa` e `controle-cache-semantico-mesma-empresa`: o colega recebe do cache e `/admin/calls` não ganha chamada `answer`.
 - No trace de uma pergunta pessoal, o span `cache.exact` tem `app.cache.result` igual a `bypass`.

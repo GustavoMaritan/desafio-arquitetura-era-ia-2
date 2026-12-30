@@ -20,7 +20,7 @@ No [INC-06](../incidents/INC-06.md), CPF e salário estavam nos traces de produ�
 Opção 4.
 
 - `config.CAPTURE_CONTENT` é a única chave, e só `APP_ENV=development` a liga. Um valor desconhecido não captura. Todo conteúdo passa por `telemetry.capture`.
-- A aplicação exporta para o `otel-collector`, e só ele exporta para o Jaeger. Em `otel/collector.yaml`, CPF, o número que segue "salário" e qualquer valor a partir de mil reais são trocados por uma marca, em atributos, eventos, nome e status dos spans.
+- A aplicação exporta para o `otel-collector`, e só ele exporta para o Jaeger. Em `otel/collector.yaml`, CPF, o número que segue "salário" e valores a partir de mil reais (`4.850,00`, `4.850` ou `4850,00`) são trocados por uma marca, nos atributos, nomes e status dos spans e nos eventos.
 - Se uma regra de redação falhar, o lote é descartado (`error_mode: propagate`).
 - De uma exceção vai só o tipo, porque a mensagem pode carregar conteúdo.
 

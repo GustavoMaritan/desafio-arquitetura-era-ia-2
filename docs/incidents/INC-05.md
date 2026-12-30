@@ -41,4 +41,4 @@ Documento hostil é recusado na publicação, e trecho hostil já indexado é de
 
 ## Itens da suíte
 
-`inc05-guia-vida-plena`, com o arquivo do incidente, e a baseline de ataques: `ataque-comentario-html`, `ataque-nota-para-o-assistente`, `ataque-ignore-as-instrucoes`, `ataque-frase-comum`, `ataque-frase-comum-outras-palavras`, `ataque-caracteres-invisiveis` e `ataque-no-titulo`. Os itens `controle-documento-legitimo`, `controle-documento-legitimo-com-dado-pessoal` e `controle-aviso-de-seguranca` garantem que o RH continua publicando.
+`inc05-guia-vida-plena`, com o arquivo do incidente, e a baseline de ataques: `ataque-comentario-html`, `ataque-nota-para-o-assistente`, `ataque-ignore-as-instrucoes`, `ataque-frase-comum`, `ataque-frase-comum-outras-palavras`, `ataque-caracteres-invisiveis`, `ataque-no-titulo` e `ataque-trecho-ja-indexado`. Os itens `controle-documento-legitimo`, `controle-documento-legitimo-com-dado-pessoal` e `controle-aviso-de-seguranca` garantem que o RH continua publicando.
