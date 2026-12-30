@@ -1,5 +1,12 @@
 # Changelog do assistente
 
+## 2026-12-30
+- Cache de respostas separado por empresa, revisão da base, modelo, manual e dia. Resposta pessoal não é mais guardada (INC-01, INC-02).
+- Remover ou alterar um documento atualiza o índice e apaga as respostas guardadas da empresa (INC-03).
+- A data e a hora atuais passam para a mensagem do usuário. O início do prompt fica fixo e volta a ser lido do cache do provider (INC-04).
+- Documento com instrução ao assistente, pedido de senha ou de dado pessoal por contato externo é recusado com `422` e o motivo (INC-05).
+- Um span por etapa no trace, exportado para o OpenTelemetry Collector. Conteúdo só em `development` (INC-06).
+
 ## 2026-08-12
 - O assistente passa a receber a data e a hora atuais no início das instruções do modelo. Pedido do produto: responder perguntas que dependem do dia, como prazos de solicitação de férias.
 

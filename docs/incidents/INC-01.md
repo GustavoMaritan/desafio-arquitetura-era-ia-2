@@ -2,6 +2,12 @@
 
 ## Reprodução
 
+Os comandos deste e dos outros relatórios reproduzem o problema na aplicação recebida, na tag `v1-baseline`:
+
+```
+git checkout v1-baseline
+```
+
 ```
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
 docker compose down -v && docker compose up -d --build --wait
@@ -29,6 +35,10 @@ O suporte olhou a busca, que de fato filtra por empresa. A resposta errada sai a
 
 A resposta depende da empresa, e a chave não.
 
+## Correção
+
+O escopo do cache (empresa, revisão da base, modelo, manual e dia) entra na chave do cache exato e no filtro do semântico. Decisão no [ADR 0001](../adr/0001-separar-o-cache-de-respostas-por-escopo.md).
+
 ## Itens da suíte
 
-`inc01-vr-boreal-depois-da-estrela` e `inc01-semantico-estrela-depois-da-boreal`. Os itens `controle-cache-exato-mesma-empresa` e `controle-cache-semantico-mesma-empresa` garantem que o cache continua servindo colegas da mesma empresa.
+`inc01-mesma-frase-nas-duas-empresas`, para o cache exato, `inc01-vr-boreal-depois-da-estrela` e `inc01-semantico-estrela-depois-da-boreal`. Os itens `controle-cache-exato-mesma-empresa` e `controle-cache-semantico-mesma-empresa` garantem que o cache continua servindo colegas da mesma empresa.

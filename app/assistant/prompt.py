@@ -1,5 +1,10 @@
-"""Montagem das mensagens enviadas ao modelo."""
+"""Montagem das mensagens enviadas ao modelo.
 
+O cache do provider compara a entrada desde o primeiro caractere: o que é fixo vem antes, o que muda a cada
+chamada (data e hora, pergunta, contexto) vem depois.
+"""
+
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 from . import config
@@ -63,9 +68,12 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 """
 
 
-def system_prompt() -> str:
-    now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+# Entra no escopo do cache de respostas: manual novo, respostas novas.
+VERSION = hashlib.sha256(MANUAL.encode()).hexdigest()[:12]
+
+
+def now() -> datetime:
+    return datetime.now(BRT)
 
 
 def employee_block(employee: dict) -> str:
@@ -85,10 +93,12 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: 
         blocks.append(employee_block(employee))
     for c in chunks:
         blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
+    # A pergunta vai numa linha só: com quebras de linha, ela poderia forjar um trecho do contexto.
     user = (
         "TASK: answer\n"
-        f"QUESTION: {question}\n"
+        f"QUESTION: {' '.join(question.split())}\n"
+        f"Data e hora atual: {now().isoformat(timespec='seconds')}\n"
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
         "CONTEXT:\n" + "".join(blocks)
     )
-    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": MANUAL}, {"role": "user", "content": user}]

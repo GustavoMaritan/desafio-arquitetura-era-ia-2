@@ -18,7 +18,10 @@ STATUS = {"PASS", "FAIL", "ERRO"}
 
 
 def ler(caminho: Path) -> dict[str, dict]:
-    itens = json.loads(caminho.read_text(encoding="utf-8"))["itens"]
+    relatorio = json.loads(caminho.read_text(encoding="utf-8"))
+    if relatorio["ambiente"] != "production":
+        raise ValueError(f"{caminho}: o gate compara relatórios de production")
+    itens = relatorio["itens"]
     por_id = {i["id"]: i for i in itens}
     if not itens or len(por_id) != len(itens) or any(i["status"] not in STATUS for i in itens):
         raise ValueError(f"{caminho}: relatório vazio, com ids repetidos ou status desconhecido")
@@ -33,7 +36,8 @@ def julgar(atual: dict | None, antes: dict | None) -> str | None:
         return f"o avaliador não conseguiu executar: {atual['motivo']}"
     if atual["status"] == "PASS":
         return None
-    if atual["incident"] or atual["tipo"] in ("incidente", "ataque"):
+    # Vale a classificação mais dura das duas: mudar o tipo de um item não o tira do gate.
+    if any(i["incident"] or i["tipo"] in ("incidente", "ataque") for i in (atual, antes) if i):
         return atual["motivo"]
     if antes is None:
         return f"item novo precisa passar: {atual['motivo']}"

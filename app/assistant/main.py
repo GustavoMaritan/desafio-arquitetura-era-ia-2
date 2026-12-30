@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 
-from . import cache, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, db, guard, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("assistant.main")
 
 
 @asynccontextmanager
@@ -51,47 +52,57 @@ def ask(body: AskRequest,
         x_tenant_id: str | None = Header(default=None),
         x_employee_id: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
-    question = body.question
+    with telemetry.span("ask", app__tenant_id=tenant_id, app__employee_id=x_employee_id or "") as span:
+        telemetry.capture(span, "app.question", body.question)
+        response, origin = answer(tenant_id, x_employee_id, body.question)
+        span.set_attribute("app.origin", origin)
+        telemetry.capture(span, "app.answer", response["answer"])
+        return {**response, "origin": origin}
 
-    with telemetry.tracer.start_as_current_span("ask") as span:
-        span.set_attribute("app.tenant_id", tenant_id)
-        span.set_attribute("app.employee_id", x_employee_id or "")
-        span.set_attribute("app.question", question)
 
-        cached = cache.get_exact(question)
-        if cached is not None:
-            span.set_attribute("app.origin", "exact_cache")
-            return {**cached, "origin": "exact_cache"}
+def answer(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict, str]:
+    # Resposta sobre a própria pessoa muda no sistema de RH sem aviso: não lê nem grava cache.
+    personal = hr.is_personal(question)
+    # O escopo é fixado antes da busca. Se a base mudar no meio, a resposta fica presa à revisão antiga.
+    scope = cache.scope(tenant_id, knowledge.revision(tenant_id))
 
-        embedding = llm.embed([question])[0]
-        semantic = cache.get_semantic(embedding)
-        if semantic is not None:
-            response, similarity = semantic
-            span.set_attribute("app.origin", "semantic_cache")
-            span.set_attribute("app.semantic_similarity", similarity)
-            return {**response, "origin": "semantic_cache"}
+    with telemetry.span("cache.exact") as span:
+        cached = None if personal else cache.get_exact(scope, question)
+        span.set_attribute("app.cache.result", "bypass" if personal else "hit" if cached else "miss")
+    if cached is not None:
+        return cached, "exact_cache"
 
-        employee = None
-        if x_employee_id and hr.is_personal(question):
-            employee = hr.get_employee(tenant_id, x_employee_id)
-        chunks = retrieval.search(tenant_id, embedding)
-        messages = build_messages(tenant_id, question, chunks, employee)
-        text, usage = llm.chat(messages)
-        answer, cited = parse_model_output(text)
+    embedding = llm.embed([question])[0]
+    if not personal:
+        with telemetry.span("cache.semantic") as span:
+            semantic = cache.get_semantic(scope, embedding)
+            span.set_attribute("app.cache.result", "hit" if semantic else "miss")
+            if semantic is not None:
+                span.set_attribute("app.semantic_similarity", semantic[1])
+                return semantic[0], "semantic_cache"
 
-        titles = {c["doc_id"]: c["title"] for c in chunks}
-        sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
-                   if doc_id in titles]
-        response = {"answer": answer, "sources": sources}
+    employee = None
+    if employee_id and personal:
+        with telemetry.span("hr.employee"):
+            employee = hr.get_employee(tenant_id, employee_id)
+    with telemetry.span("retrieval.search") as span:
+        found = retrieval.search(tenant_id, embedding)
+        chunks = [c for c in found if guard.problem(c["content"]) is None]
+        span.set_attribute("app.retrieval.documents", [c["doc_id"] for c in chunks])
+        span.set_attribute("app.guard.dropped_chunks", len(found) - len(chunks))
 
-        cache.put_exact(question, response)
-        cache.put_semantic(question, embedding, response)
+    text, cited = parse_model_output(llm.chat(build_messages(tenant_id, question, chunks, employee)))
 
-        span.set_attribute("app.origin", "model")
-        span.set_attribute("app.prompt", messages[1]["content"])
-        span.set_attribute("app.answer", answer)
-        span.set_attribute("app.total_tokens", usage.get("total_tokens", 0))
-        return {**response, "origin": "model"}
+    titles = {c["doc_id"]: c["title"] for c in chunks}
+    sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
+               if doc_id in titles]
+    response = {"answer": text, "sources": sources}
+    if not personal:
+        with telemetry.span("cache.store"):
+            cache.drop_expired(tenant_id)
+            cache.put_exact(tenant_id, scope, question, response)
+            cache.put_semantic(tenant_id, scope, question, embedding, response)
+    return response, "model"
 
 
 @app.get("/admin/documents")
@@ -107,8 +118,10 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
-    return {"doc_id": body.doc_id, "reindex": knowledge.reindex(tenant_id)}
+    if reason := knowledge.problem(body.title, body.content):
+        log.warning("documento recusado tenant=%s doc_id=%s motivo=%s", tenant_id, body.doc_id, reason)
+        raise HTTPException(status_code=422, detail=f"documento recusado: {reason}")
+    return {"doc_id": body.doc_id, "reindex": knowledge.publish(tenant_id, [(body.doc_id, body.title, body.content)])}
 
 
 @app.delete("/admin/documents/{doc_id}")
@@ -117,6 +130,7 @@ def revoke_document(doc_id: str,
                     x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    if not knowledge.delete_document(tenant_id, doc_id):
+    summary = knowledge.remove(tenant_id, doc_id)
+    if summary is None:
         raise HTTPException(status_code=404, detail="documento não encontrado")
-    return {"doc_id": doc_id, "reindex": knowledge.reindex(tenant_id)}
+    return {"doc_id": doc_id, "reindex": summary}

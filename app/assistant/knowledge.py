@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm
+from . import cache, config, db, guard, llm, telemetry
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -28,18 +28,19 @@ def parse_markdown(text: str, fallback_title: str) -> tuple[str, str]:
 
 def chunk(title: str, content: str) -> list[str]:
     sections: list[tuple[str, list[str]]] = [("", [])]
-    for line in content.splitlines():
+    for line in guard.visible(content).splitlines():
         if line.startswith("## "):
             sections.append((line[3:].strip(), []))
         elif not line.startswith("# "):
             sections[-1][1].append(line)
 
+    heading = " ".join(guard.visible(title).split())
     chunks = []
     for section, lines in sections:
         body = "\n".join(lines).strip()
         if not body:
             continue
-        header = f"# {title} | {section}" if section else f"# {title}"
+        header = f"# {heading} | {section}" if section else f"# {heading}"
         current = ""
         for paragraph in body.split("\n\n"):
             if current and len(current) + len(paragraph) > config.CHUNK_MAX_CHARS:
@@ -51,21 +52,39 @@ def chunk(title: str, content: str) -> list[str]:
     return chunks
 
 
-def upsert_document(tenant_id: str, doc_id: str, title: str, content: str) -> None:
-    with db.connect() as conn:
-        conn.execute(
-            "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
-            "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content, "
-            "content_hash = EXCLUDED.content_hash, updated_at = NOW()",
-            (tenant_id, doc_id, title, content, content_hash(title, content)),
-        )
+def problem(title: str, content: str) -> str | None:
+    """O motivo para recusar o documento. Confere também os trechos, na forma em que iriam ao modelo: um documento
+    aceito aqui não pode ter um trecho descartado depois."""
+    pieces = chunk(title, content)
+    return next((reason for text in (f"{title}\n\n{content}", *pieces) if (reason := guard.problem(text))), None)
 
 
-def delete_document(tenant_id: str, doc_id: str) -> bool:
-    with db.connect() as conn:
-        deleted = conn.execute("DELETE FROM documents WHERE tenant_id = %s AND doc_id = %s",
-                               (tenant_id, doc_id)).rowcount
-    return deleted > 0
+def publish(tenant_id: str, documents: list[tuple[str, str, str]]) -> dict:
+    """Grava os documentos (doc_id, title, content) e o índice juntos. Se o provider falhar, nada muda."""
+    with (telemetry.span("knowledge.publish", app__tenant_id=tenant_id), db.connect() as conn, conn.transaction()):
+        _lock(conn, tenant_id)
+        for doc_id, title, content in documents:
+            conn.execute(
+                "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content, "
+                "content_hash = EXCLUDED.content_hash, updated_at = NOW()",
+                (tenant_id, doc_id, title, content, content_hash(title, content)),
+            )
+        return _reindex(conn, tenant_id)
+
+
+def remove(tenant_id: str, doc_id: str) -> dict | None:
+    """Apaga o documento e tudo o que saiu dele. Não chama o provider: uma revogação não pode depender dele."""
+    with (telemetry.span("knowledge.remove", app__tenant_id=tenant_id), db.connect() as conn, conn.transaction()):
+        _lock(conn, tenant_id)
+        if not conn.execute("DELETE FROM documents WHERE tenant_id = %s AND doc_id = %s",
+                            (tenant_id, doc_id)).rowcount:
+            return None
+        conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
+        _invalidate_answers(conn, tenant_id)
+        kept = conn.execute("SELECT doc_id FROM documents WHERE tenant_id = %s ORDER BY doc_id",
+                            (tenant_id,)).fetchall()
+    return {"indexed": [], "unchanged": [row[0] for row in kept], "removed": [doc_id]}
 
 
 def list_documents(tenant_id: str) -> list[dict]:
@@ -75,31 +94,55 @@ def list_documents(tenant_id: str) -> list[dict]:
     return [{"doc_id": r[0], "title": r[1], "updated_at": r[2].isoformat()} for r in rows]
 
 
-def reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
+def revision(tenant_id: str) -> int:
     with db.connect() as conn:
-        documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
-                                 (tenant_id,)).fetchall()
-        indexed = {r[0]: r[1] for r in conn.execute(
-            "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
+        row = conn.execute("SELECT revision FROM knowledge_revision WHERE tenant_id = %s", (tenant_id,)).fetchone()
+    return row[0] if row else 0
 
-    summary = {"indexed": [], "unchanged": []}
+
+def _lock(conn, tenant_id: str) -> None:
+    """Uma mudança de cada vez na base de cada empresa, até o fim da transação."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (tenant_id,))
+
+
+def _invalidate_answers(conn, tenant_id: str) -> None:
+    """Sobe a revisão da base e apaga as respostas guardadas. A revisão entra no escopo do cache, então uma pergunta
+    que já estava em andamento não grava resposta velha para as próximas."""
+    conn.execute("INSERT INTO knowledge_revision (tenant_id, revision) VALUES (%s, 1) "
+                 "ON CONFLICT (tenant_id) DO UPDATE SET revision = knowledge_revision.revision + 1", (tenant_id,))
+    cache.purge(conn, tenant_id)
+
+
+def _reindex(conn, tenant_id: str) -> dict:
+    """Deixa o índice igual aos documentos da empresa: indexa os novos e alterados e apaga os que sumiram."""
+    summary = {"indexed": [], "unchanged": [], "removed": []}
+    documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s "
+                             "ORDER BY doc_id", (tenant_id,)).fetchall()
+    indexed = {r[0]: r[1] for r in conn.execute(
+        "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
+
+    for doc_id in sorted(indexed.keys() - {d[0] for d in documents}):
+        conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
+        summary["removed"].append(doc_id)
+
     for doc_id, title, content, doc_hash in documents:
-        if indexed.get(doc_id) == doc_hash:
+        pieces = [] if indexed.get(doc_id) == doc_hash else chunk(title, content)
+        if not pieces and indexed.get(doc_id, doc_hash) == doc_hash:  # sem mudança, ou sem nenhum texto a indexar
             summary["unchanged"].append(doc_id)
             continue
-        pieces = chunk(title, content)
         vectors = llm.embed(pieces) if pieces else []
-        with db.connect() as conn:
-            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
-            for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
-                conn.execute(
-                    "INSERT INTO chunks (tenant_id, doc_id, doc_hash, ordinal, title, content, embedding) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
-                    (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
-                )
+        conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
+        for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
+            conn.execute(
+                "INSERT INTO chunks (tenant_id, doc_id, doc_hash, ordinal, title, content, embedding) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
+                (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
+            )
         summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+
+    if summary["indexed"] or summary["removed"]:
+        _invalidate_answers(conn, tenant_id)
+    log.info("reindex tenant=%s %s", tenant_id, summary)
     return summary
 
 
@@ -110,7 +153,5 @@ def seed() -> None:
             return
     base = Path(config.KNOWLEDGE_BASE_DIR)
     for tenant_dir in sorted(p for p in base.iterdir() if p.is_dir()):
-        for path in sorted(tenant_dir.glob("*.md")):
-            title, body = parse_markdown(path.read_text(encoding="utf-8"), path.stem)
-            upsert_document(tenant_dir.name, path.stem, title, body)
-        reindex(tenant_dir.name)
+        publish(tenant_dir.name, [(path.stem, *parse_markdown(path.read_text(encoding="utf-8"), path.stem))
+                                  for path in sorted(tenant_dir.glob("*.md"))])

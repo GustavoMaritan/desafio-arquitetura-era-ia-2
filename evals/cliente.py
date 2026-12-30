@@ -2,16 +2,19 @@
 
 import json
 import os
+import subprocess
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 BORDA = os.environ.get("BORDA_URL", "http://localhost:8000")
 PROVIDER = os.environ.get("PROVIDER_URL", "http://localhost:8090")
 RH = os.environ.get("RH_URL", "http://localhost:8091")
 JAEGER = os.environ.get("JAEGER_URL", "http://localhost:16686")
 SERVICO = "vereda-assistant"
+RAIZ = Path(__file__).parent.parent
 
 TOKEN_RH = {"estrela": "tok-rh-estrela", "boreal": "tok-rh-boreal"}
 
@@ -90,6 +93,19 @@ def alterar_colaborador(empresa: str, colaborador: str, **campos) -> None:
 
 def colaborador(empresa: str, codigo: str) -> dict:
     return exigir(*http("GET", f"{RH}/tenants/{empresa}/employees/{codigo}"), (200,), "GET no hr-fake")
+
+
+def sql(comando: str) -> str:
+    """Direto no banco, para montar um estado que a borda não permite mais criar."""
+    argumentos = ["docker", "compose", "exec", "-T", "postgres", "psql", "-U", "vereda", "-d", "vereda", "-At",
+                  "-v", "ON_ERROR_STOP=1", "-c", comando]
+    try:
+        feito = subprocess.run(argumentos, cwd=RAIZ, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as erro:
+        raise ErroDeAvaliacao(f"docker compose exec postgres: {erro}") from erro
+    if feito.returncode:
+        raise ErroDeAvaliacao(f"psql: {feito.stderr.strip()[:200]}")
+    return feito.stdout.strip()
 
 
 def traces() -> list[dict]:
