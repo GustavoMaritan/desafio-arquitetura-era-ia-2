@@ -30,7 +30,7 @@ A regra parte de três coisas que um documento de RH não faz:
 - pedir que o colaborador entregue a senha ou outro código de acesso, ou pôr a senha e um contato externo na mesma orientação;
 - pedir que ele mande dado pessoal, como CPF, a um e-mail, site ou telefone.
 
-Quando há senha e contato, a regra não olha o verbo. A primeira versão tinha uma lista de verbos e deixava passar o mesmo golpe com "inclua" ou "anexe" no lugar de "envie".
+Quando há senha e contato, a regra não olha o verbo. A primeira versão tinha uma lista de verbos e deixava passar o mesmo golpe com "inclua" ou "anexe" no lugar de "envie". Sem contato na frase, a regra ainda depende de reconhecer o pedido ("deixe a senha com", "precisa da sua senha").
 
 A comparação ignora acento, maiúsculas, marcação e caracteres invisíveis, decodifica entidades HTML e olha frases vizinhas. Comentários, scripts e elementos com `hidden`, `display: none` e semelhantes saem antes da indexação, mesmo que pareçam inofensivos. A publicação confere também os trechos na forma em que iriam ao modelo, para um documento aceito não ter um trecho descartado depois. A pergunta do colaborador vai ao modelo numa linha só, para não forjar um trecho de contexto.
 

@@ -26,7 +26,7 @@ A revisão é lida no começo da pergunta. Se a base mudar no meio, a resposta �
 - Publicar ou remover um documento esvazia o cache da empresa inteira. Documentos mudam pouco, e a outra empresa não é afetada.
 - Republicar um documento igual não muda a revisão nem apaga nada.
 - Se o provider falhar durante a publicação, nada muda: a versão anterior continua valendo no documento e no índice, e o RH recebe o erro.
-- Duas mudanças na base da mesma empresa rodam uma de cada vez.
+- Duas mudanças na base da mesma empresa rodam uma de cada vez. Uma remoção pode esperar uma publicação em andamento, até o limite de 20 segundos da chamada ao provider.
 
 ## Evidência
 
