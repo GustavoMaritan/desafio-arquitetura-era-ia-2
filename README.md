@@ -108,8 +108,8 @@ A saída lista cada item com o estado na baseline e o de agora, e o motivo de ca
 
 O workflow [`gate.yml`](.github/workflows/gate.yml) sobe o ambiente e roda o gate em todo push e pull request, e depois os itens de `development`.
 
-- Execução aprovada na `main`: LINK_OK
-- Execução reprovada, num PR que desfaz a correção do INC-01 de propósito: LINK_FALHA
+- Execução aprovada na `main`: https://github.com/GustavoMaritan/desafio-arquitetura-era-ia-2/actions/runs/52789753791
+- Execução reprovada, num PR que desfaz a correção do INC-01 de propósito: https://github.com/GustavoMaritan/desafio-arquitetura-era-ia-2/actions/runs/52790168637
 
 ## Mapa de decisões
 
