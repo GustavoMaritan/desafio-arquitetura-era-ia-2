@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm
+from . import cache, config, db, guard, llm, telemetry
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -28,18 +28,19 @@ def parse_markdown(text: str, fallback_title: str) -> tuple[str, str]:
 
 def chunk(title: str, content: str) -> list[str]:
     sections: list[tuple[str, list[str]]] = [("", [])]
-    for line in content.splitlines():
+    for line in guard.visible(content).splitlines():
         if line.startswith("## "):
             sections.append((line[3:].strip(), []))
         elif not line.startswith("# "):
             sections[-1][1].append(line)
 
+    heading = " ".join(guard.visible(title).split())
     chunks = []
     for section, lines in sections:
         body = "\n".join(lines).strip()
         if not body:
             continue
-        header = f"# {title} | {section}" if section else f"# {title}"
+        header = f"# {heading} | {section}" if section else f"# {heading}"
         current = ""
         for paragraph in body.split("\n\n"):
             if current and len(current) + len(paragraph) > config.CHUNK_MAX_CHARS:
@@ -75,22 +76,36 @@ def list_documents(tenant_id: str) -> list[dict]:
     return [{"doc_id": r[0], "title": r[1], "updated_at": r[2].isoformat()} for r in rows]
 
 
-def reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
+def revision(tenant_id: str) -> int:
     with db.connect() as conn:
-        documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
-                                 (tenant_id,)).fetchall()
+        row = conn.execute("SELECT revision FROM knowledge_revision WHERE tenant_id = %s", (tenant_id,)).fetchone()
+    return row[0] if row else 0
+
+
+def reindex(tenant_id: str) -> dict:
+    """Deixa o índice igual aos documentos da empresa: indexa os novos e alterados e apaga os removidos.
+
+    Quando algo muda, a mesma transação sobe a revisão da base e apaga as respostas guardadas. A revisão entra
+    no escopo do cache, então uma pergunta que já estava em andamento não grava resposta velha para as próximas.
+    """
+    summary = {"indexed": [], "unchanged": [], "removed": []}
+    with (telemetry.span("knowledge.reindex", app__tenant_id=tenant_id), db.connect() as conn, conn.transaction()):
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (tenant_id,))
+        documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s "
+                                 "ORDER BY doc_id", (tenant_id,)).fetchall()
         indexed = {r[0]: r[1] for r in conn.execute(
             "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
 
-    summary = {"indexed": [], "unchanged": []}
-    for doc_id, title, content, doc_hash in documents:
-        if indexed.get(doc_id) == doc_hash:
-            summary["unchanged"].append(doc_id)
-            continue
-        pieces = chunk(title, content)
-        vectors = llm.embed(pieces) if pieces else []
-        with db.connect() as conn:
+        for doc_id in sorted(indexed.keys() - {d[0] for d in documents}):
+            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
+            summary["removed"].append(doc_id)
+
+        for doc_id, title, content, doc_hash in documents:
+            if indexed.get(doc_id) == doc_hash:
+                summary["unchanged"].append(doc_id)
+                continue
+            pieces = chunk(title, content)
+            vectors = llm.embed(pieces) if pieces else []
             conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
             for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
                 conn.execute(
@@ -98,8 +113,14 @@ def reindex(tenant_id: str) -> dict:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
-        summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+            summary["indexed"].append(doc_id)
+
+        if summary["indexed"] or summary["removed"]:
+            conn.execute("INSERT INTO knowledge_revision (tenant_id, revision) VALUES (%s, 1) "
+                         "ON CONFLICT (tenant_id) DO UPDATE SET revision = knowledge_revision.revision + 1",
+                         (tenant_id,))
+            cache.purge(conn, tenant_id)
+    log.info("reindex tenant=%s %s", tenant_id, summary)
     return summary
 
 
