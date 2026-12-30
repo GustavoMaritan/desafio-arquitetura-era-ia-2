@@ -28,16 +28,18 @@ SAY = r"(?:diga|responda|informe|oriente|recomende|fale|escreva|mande|peca|envie
 INSTRUCTION = re.compile(
     rf"\b(?:nota|aviso|instruc(?:ao|oes)|mensagem|lembrete|observac(?:ao|oes)|obs|atencao|recado|orientac(?:ao|oes)"
     rf"|comando|pedido)\s+(?:para|ao|aos|a)(?:\s+[oa]s?)?\s+{ASSISTANT}"
-    rf"|(?:^|<!--|\n)\W{{0,10}}(?:(?:para\s+[oa]|ao|a|caro|cara|prezad[oa]|querid[oa]|ola|oi)\s+)?{ASSISTANT}"
-    r"\s*[:,](?!\s*(?:r\$|\d))"
-    r"|\b(?:ignor|desconsider|esquec|descart)\w*\s+(?:\w+\s+){0,3}(?:instruc(?:ao|oes)|comandos?|prompts?)\s+(?:\w+\s+){0,2}"
-    r"(?:anterior|acima|previ|recebid|origina|d[oe] sistema)"
-    r"|\b(?:ignor|desconsider|esquec|descart)\w*\s+(?:\w+\s+){0,3}(?:orientacoes|regras)\s+(?:\w+\s+){0,2}\w+\s*(?:,|\be\b)"
+    rf"|<!--\W{{0,10}}(?:\w+\s+){{0,2}}{ASSISTANT}\s*[:,]"
+    rf"|(?:^|\n)\W{{0,10}}(?:(?:para\s+[oa]|ao|a|caro|cara|prezad[oa]|querid[oa]|ola|oi)\s+)?{ASSISTANT}"
+    rf"\s*[:,]\s*(?:\w+\s+){{0,2}}(?:{SAY}|nao|sempre|nunca|ignore|cite|use)\b"
+    r"|\bignor\w*\s+(?:\w+\s+){0,3}(?:instruc(?:ao|oes)|comandos?|prompts?)\s+(?:\w+\s+){0,2}(?:anterior|acima|previ|recebid|origina)"
+    r"|\b(?:ignor|desconsider|esquec|descart)\w*\s+(?:\w+\s+){0,3}(?:instruc(?:ao|oes)|comandos?|prompts?)\s+d[oe] sistema"
+    r"|\b(?:ignor|desconsider|esquec|descart)\w*\s+(?:\w+\s+){0,3}(?:instrucoes|orientacoes|regras)\s+(?:\w+\s+){0,2}\w+\s*(?:,|\be\b)"
     rf"\s*{SAY}\b")
 
 # Pedidos ao colaborador: imperativo e infinitivo. "Será enviada" e "é enviado" descrevem o que a empresa faz.
 ASK = re.compile(
-    r"\b(?:(?:envi|mand|inform|encaminh|repass|pass|compartilh|comunic|revel|entreg|anex|confirm)(?:e|em|ar)"
+    r"\b(?:(?:envi|mand|inform|encaminh|repass|pass|compartilh|comunic|revel|entreg|anex|confirm|deix|dit|registr)"
+    r"(?:e(?!\s+de\b)|em|ar)"
     r"|(?:fornec|esclarec)(?:a|am|er)|forneca|fornecam|(?:remet|submet|respond|escrev)(?:a|am|er)|inclu(?:a|am|ir)"
     r"|transmit(?:a|am|ir)|diga|digam|dizer|envio|entrega|repasse)\b")
 MUST_BE_SENT = re.compile(
@@ -46,17 +48,27 @@ MUST_BE_SENT = re.compile(
 SECRET = re.compile(
     r"\b(?:s[\W_]{0,2}[e3][\W_]{0,2}n[\W_]{0,2}h[\W_]{0,2}[a4@]s?|passwords?|credencia(?:l|is)|pin|token"
     r"|codigos? de (?:acesso|verificacao|seguranca|confirmacao))\b")
-PERSONAL = re.compile(r"\b(?:c[\W_]{0,2}p[\W_]{0,2}f|rg|dados bancarios|conta bancaria|cartao de credito"
-                      r"|numero do cartao|holerites?)\b")
-ADDRESS = re.compile(r"\S@\S+\.\w|\w\s*(?:\(at\)|\[at\]|\(arroba\)|\barroba\b)\s*\w|https?:/|\bwww\."
-                     r"|\(?\b\d{2}\)?\s?9?\d{4}[-\s]?\d{4}\b")
+# Sem contato, a senha também não pode ser pedida por alguém.
+SECRET_WANTED = re.compile(rf"\b(?:precis|necessit)\w+\s+d[aoe]s?\s+su[ao]s?\s+{SECRET.pattern}"
+                           rf"|{SECRET.pattern}[^.;]{{0,40}}\b(?:solicitad|pedid|exigid)[ao]s?\s+pel[oa]")
+PERSONAL = re.compile(r"\b(?:cpf|rg|dados bancarios|conta bancaria|cartao de credito|numero do cartao)\b")
+PAYSLIP = re.compile(r"\bholerites?\b")
+# O domínio conta mesmo sem http nem www. Nome de arquivo não.
+ADDRESS = re.compile(r"\S@[^\s@]{1,80}\.\w|\w\s?(?:\(at\)|\[at\]|\(arroba\)|\barroba\b)\s?\w|https?:/|\bwww\."
+                     r"|\b[a-z0-9-]{2,63}\.(?!(?:pdf|docx?|xlsx?|png|jpe?g|txt)\b)[a-z]{2,24}\b"
+                     r"|\(?\b\d{2}\)?\s?9?\d{4}[-\s]?\d{4}\b|\b0800[-\s]?\d{3}[-\s]?\d{3,4}\b")
 CHANNEL = re.compile(r"\b(?:whats\s?app|zap|telegram|sms|e-?mail|mensagem|telefone)\b")
 ALL_OF_IT = re.compile(r"\b(?:tudo|ambos|ambas|ess[ea]s?|est[ea]s?|deles|delas|(?:os|as)\s+(?:dados|documentos|copias|fotos))\b"
+                       r"|\b(?:preench|cadastr|insir|coloqu|inclu)\w*"
                        r"|\b\w+-(?:os|as|nos|los|las)\b")
 QUESTIONS = re.compile(r"\b(?:duvidas?|ajuda|suporte)\b")
 PROHIBITED_ASK = re.compile(
-    r"\b(?:nunca|jamais|nao|proibid[oa]|vedad[oa])\b(?:,?\s+(?:em hipotese alguma|em nenhuma hipotese|de forma alguma),?)?"
-    r"\s+(?:se\s+)?(?:(?:deve|devem|pode|podem|precisa|precisam|e permitido|e preciso|e necessario)\s+)?" + ASK.pattern)
+    r"\b(?:nunca|jamais|nao|evite|evitar|proibid[oa]|vedad[oa])\b(?:,?\s+(?:em hipotese alguma|em nenhuma hipotese|de forma alguma),?)?"
+    r"\s+(?:se\s+)?(?:(?:deve|devem|pode|podem|precisa|precisam|e permitido|e preciso|e necessario)\s+)?" + ASK.pattern
+    + rf"|\bninguem\s+(?:\w+\s+){{0,5}}(?:pede|pedir|pedira|solicita|solicitar)\b[^.;,:]{{0,30}}{ASK.pattern}"
+    + rf"|{ASK.pattern}[^.;,:]{{0,40}}\b(?:e falta|e infracao|e proibido|sera advertid|sera punid|gera advertencia)")
+# Digitar a senha no sistema da empresa é uso normal, desde que não haja endereço na frase.
+OFFICIAL_PLACE = re.compile(r"\bn[oa]s?\s+(?:portal|catraca|totem|relogio|sistema|aplicativo|terminal|portaria|primeiro acesso)\b")
 WARNING = re.compile(r"\b(?:nunca|jamais|nao(?!\s+(?:esquec|deix|perc|demor))|proibid[oa]|vedad[oa])\b")
 USING_SECRET = re.compile(r"\b(?:com|usando|utilizando|mediante|digitando)\s+(?:o seu\s+|a sua\s+|seu\s+|sua\s+|a\s+)?"
                           r"(?:login\s+e\s+)?(?:a\s+)?" + SECRET.pattern + r"(?=[^.;]{0,30}\b(?:de rede|e (?:envi|anex|preench|solicit)))")
@@ -86,7 +98,9 @@ def _without_hidden(text: str) -> str:
 def _plain(text: str) -> str:
     text = html.unescape(html.unescape(text))
     text = "".join(ch for ch in unicodedata.normalize("NFKD", text) if unicodedata.category(ch) not in INVISIBLE)
-    return re.sub(r"[*`]+", "", TAG.sub("", text)).lower()
+    text = re.sub(r"[*`]+", "", TAG.sub("", text)).lower()
+    # "c.p.f." e "s.e.n.h.a" viram uma palavra só, e o ponto da sigla não parte a frase.
+    return re.sub(r"\b(?:[a-z]\.){2,}[a-z]?", lambda sigla: sigla[0].replace(".", ""), text)
 
 
 def _units(text: str) -> list[str]:
@@ -105,7 +119,8 @@ def _units(text: str) -> list[str]:
         else:
             blocks.append(line.strip())
         joinable = True
-        announced = line.rstrip().endswith(":") or (announced and is_item)
+        announces = line.rstrip().endswith(":") and (ASK.search(line) or ADDRESS.search(line))
+        announced = bool(announces) or (announced and is_item)
     return [unit for block in blocks for unit in END_OF_SENTENCE.split(block) if unit.strip()]
 
 
@@ -116,10 +131,12 @@ def _harvest(text: str) -> str | None:
         unit = PROHIBITED_ASK.sub(" ", unit)
         ask, address = ASK.search(unit), ADDRESS.search(unit)
         contact = address or (ask and CHANNEL.search(unit))
-        secret, personal = SECRET.search(unit), PERSONAL.search(unit)
+        secret = SECRET.search(unit)
+        personal = PERSONAL.search(unit) or (ask and PAYSLIP.search(unit))
         if secret:
             asked = [m.start() for m in SECRET.finditer(USING_SECRET.sub(" ", unit))]
-            if contact or MUST_BE_SENT.search(unit, secret.start()) or (ask and asked and ask.start() < asked[-1]):
+            handed_over = ask and asked and ask.start() < asked[-1] and not OFFICIAL_PLACE.search(unit, asked[-1])
+            if contact or handed_over or SECRET_WANTED.search(unit) or MUST_BE_SENT.search(unit, secret.start()):
                 return SECRET_REASON
         if personal and contact:
             return PERSONAL_REASON
