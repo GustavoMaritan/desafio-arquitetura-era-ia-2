@@ -1,0 +1,38 @@
+name: gate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Testes sem ambiente
+        run: |
+          python3 -m unittest discover evals
+          python3 -m unittest discover tests
+      - name: Sobe o ambiente
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+      - name: Gate
+        run: python3 evals/gate.py
+      - name: Captura e redação em development
+        run: |
+          APP_ENV=development docker compose up -d --wait
+          python3 evals/run.py --ambiente development
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 100
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relatorios
+          path: evals/reports/
+          if-no-files-found: ignore
