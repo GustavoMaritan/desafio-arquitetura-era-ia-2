@@ -147,11 +147,10 @@ def _reindex(conn, tenant_id: str) -> dict:
 
 
 def seed() -> None:
-    """Carrega a base inicial de cada empresa quando o banco está vazio."""
-    with db.connect() as conn:
-        if conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] > 0:
-            return
+    """Carrega a base inicial das empresas que ainda não têm nenhuma revisão."""
     base = Path(config.KNOWLEDGE_BASE_DIR)
     for tenant_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+        if revision(tenant_dir.name):
+            continue
         publish(tenant_dir.name, [(path.stem, *parse_markdown(path.read_text(encoding="utf-8"), path.stem))
                                   for path in sorted(tenant_dir.glob("*.md"))])

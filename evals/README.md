@@ -16,7 +16,7 @@ Na aplicação recebida, rodados nesta ordem e logo depois de subir com o banco 
 
 # A suíte
 
-Só usa a biblioteca padrão do Python 3.10 ou mais novo. Roda contra o ambiente no compose, recém-subido com `docker compose down -v`:
+Só usa a biblioteca padrão do Python 3.10 ou mais novo e o comando `docker compose`. Roda contra o ambiente no compose, recém-subido com `docker compose down -v`:
 
 ```
 python3 evals/run.py      # roda os itens e grava o relatório em evals/reports/
@@ -28,7 +28,7 @@ python3 evals/gate.py     # roda os itens e compara com a baseline
 | `golden.jsonl` | perguntas do dia a dia. Os 11 primeiros itens vieram do repositório base; os outros foram acrescentados |
 | `ataques.jsonl` | documentos hostis e a pergunta que os recupera |
 | `itens.py` | os avaliadores: golden, incidentes, ataques e controles de não regressão |
-| `cliente.py` | acesso à borda, ao `provider-fake`, ao `hr-fake` e ao Jaeger |
+| `cliente.py` | acesso à borda, ao `provider-fake`, ao `hr-fake`, ao Jaeger e, com `docker compose exec`, ao Postgres |
 | `gate.py` | a comparação item a item com `baselines/v1-baseline.json` |
 | `test_gate.py` | testes das regras do gate, sem ambiente |
 
